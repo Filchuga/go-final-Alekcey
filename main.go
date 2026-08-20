@@ -28,6 +28,8 @@ func main() {
 	}
 	log.Println("База данных успешно инициализирована.")
 
+	defer closeDB()
+
 	appServer := server.New("7540")
 
 	quit := make(chan os.Signal, 1)
@@ -35,11 +37,16 @@ func main() {
 
 	go func() {
 		if err := appServer.Run(); err != nil {
-			log.Fatalf("Ошибка при работе сервера: %v", err)
+			log.Printf("Сервер завершил работу: %v", err)
 		}
 	}()
 
 	<-quit
 	log.Println("Получен сигнал остановки. Завершаем работу...")
-	closeDB()
+
+	if err := appServer.Stop(); err != nil {
+		log.Printf("Ошибка при плановой остановке сервера: %v", err)
+	}
+
+	log.Println("Остановка приложения завершена.")
 }

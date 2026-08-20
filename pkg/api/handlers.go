@@ -1,7 +1,9 @@
 package api
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -86,22 +88,9 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	res, err := db.DB.Exec(
-		`INSERT INTO scheduler (date, title, comment, repeat) VALUES (?, ?, ?, ?)`,
-		finalDateStr,
-		strings.TrimSpace(req.Title),
-		req.Comment,
-		req.Repeat,
-	)
-
+	id, err := db.AddTask(finalDateStr, strings.TrimSpace(req.Title), req.Comment, req.Repeat)
 	if err != nil {
-		sendJSONError(w, "Ошибка базы данных: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	id, err := res.LastInsertId()
-
-	if err != nil {
-		sendJSONError(w, "Не удалось получить ID вставленной записи", http.StatusInternalServerError)
+		sendJSONError(w, "Ошибка при сохранении задачи: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -120,7 +109,11 @@ func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	task, err := db.GetTask(idStr)
 	if err != nil {
-		sendJSONError(w, "Задача не найдена", http.StatusBadRequest)
+		if errors.Is(err, sql.ErrNoRows) {
+			sendJSONError(w, "Задача не найдена", http.StatusBadRequest)
+			return
+		}
+		sendJSONError(w, "Ошибка при обращении к БД: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -290,7 +283,11 @@ func taskDoneHandler(w http.ResponseWriter, r *http.Request) {
 
 	task, err := db.GetTask(idStr)
 	if err != nil {
-		sendJSONError(w, "Задача не найдена", http.StatusBadRequest)
+		if errors.Is(err, sql.ErrNoRows) {
+			sendJSONError(w, "Задача не найдена", http.StatusBadRequest)
+			return
+		}
+		sendJSONError(w, "Ошибка при обращении к БД: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 

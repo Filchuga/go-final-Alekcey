@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 )
 
@@ -9,7 +10,14 @@ func sendJSONError(w http.ResponseWriter, message string, status int) {
 	_ = status
 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(status)
+
+	var finalMessage string
+
+	if status == http.StatusInternalServerError {
+		log.Printf("[CRITICAL ERROR] %s", finalMessage)
+		finalMessage = "Внутренняя ошибка сервера"
+	}
 
 	response := struct {
 		Error string `json:"error"`

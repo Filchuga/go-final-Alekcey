@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,22 @@ type Task struct {
 	Title   string `db:"title" json:"title"`
 	Comment string `db:"comment" json:"comment"`
 	Repeat  string `db:"repeat" json:"repeat"`
+}
+
+func AddTask(date, title, comment, repeat string) (int64, error) {
+	query := `INSERT INTO scheduler (date, title, comment, repeat) VALUES (?, ?, ?, ?)`
+	res, err := DB.Exec(query, date, title, comment, repeat)
+	if err != nil {
+		return 0, fmt.Errorf("ошибка при выполнении INSERT: %w", err)
+	}
+
+	// Получаем автоматически сгенерированный ID
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("не удалось получить LastInsertId: %w", err)
+	}
+
+	return id, nil
 }
 
 func DeleteTask(id string) error {
@@ -59,13 +76,16 @@ func GetTask(id string) (Task, error) {
 
 	if err == sql.ErrNoRows {
 		return t, errors.New("Задача не найдена")
-	} else if err != nil {
+	}
+
+	if err != nil {
 		return t, err
 	}
 
 	if commentNull.Valid {
 		t.Comment = commentNull.String
 	}
+
 	if repeatNull.Valid {
 		t.Repeat = repeatNull.String
 	}
